@@ -29,7 +29,7 @@ class MqttConnection;
  *
  * Signaling uses opaque MessagePack bytes; the signaler chooses the transport.
  *
- * SDP role (offerer vs answerer) is negotiated independently for each peer.
+ * A host offers to each client; mesh peers negotiate the offerer by peer ID.
  *
  * Data channel wire format (msgpack-encoded dicts, identical to Python/JS):
  *   pub:     { "type":"pub",     "topic":"...", "payload":<value> }

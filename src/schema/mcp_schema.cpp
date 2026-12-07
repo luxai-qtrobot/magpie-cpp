@@ -9,6 +9,42 @@
 
 namespace magpie {
 
+namespace {
+
+std::string base64_encode(const std::vector<std::uint8_t>& data) {
+    static constexpr char alphabet[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve(((data.size() + 2) / 3) * 4);
+    for (std::size_t i = 0; i < data.size(); i += 3) {
+        const std::uint32_t a = data[i];
+        const std::uint32_t b = i + 1 < data.size() ? data[i + 1] : 0;
+        const std::uint32_t c = i + 2 < data.size() ? data[i + 2] : 0;
+        const std::uint32_t triple = (a << 16) | (b << 8) | c;
+        out.push_back(alphabet[(triple >> 18) & 0x3f]);
+        out.push_back(alphabet[(triple >> 12) & 0x3f]);
+        out.push_back(i + 1 < data.size() ? alphabet[(triple >> 6) & 0x3f] : '=');
+        out.push_back(i + 2 < data.size() ? alphabet[triple & 0x3f] : '=');
+    }
+    return out;
+}
+
+bool is_tool_result(const Value& value) {
+    if (value.type() != Value::Type::Dict) return false;
+    const auto content_it = value.asDict().find("content");
+    if (content_it == value.asDict().end() ||
+        content_it->second.type() != Value::Type::List) return false;
+    for (const auto& item : content_it->second.asList()) {
+        if (item.type() != Value::Type::Dict) return false;
+        const auto type_it = item.asDict().find("type");
+        if (type_it == item.asDict().end() ||
+            type_it->second.type() != Value::Type::String) return false;
+    }
+    return true;
+}
+
+} // namespace
+
 const std::string McpSchema::MCP_PROTOCOL_VERSION = "2024-11-05";
 
 static const std::unordered_set<std::string> BUILTIN_METHODS = {
@@ -174,6 +210,26 @@ std::shared_ptr<McpSchema> McpSchema::from_json_string(
     return schema;
 }
 
+Value McpSchema::image_result(const std::vector<std::uint8_t>& data,
+                              const std::string& mime_type,
+                              const std::string& text) {
+    Value::List content{Value::fromDict({
+        {"type", Value::fromString("image")},
+        {"data", Value::fromString(base64_encode(data))},
+        {"mimeType", Value::fromString(mime_type)},
+    })};
+    if (!text.empty()) {
+        content.push_back(Value::fromDict({
+            {"type", Value::fromString("text")},
+            {"text", Value::fromString(text)},
+        }));
+    }
+    return Value::fromDict({
+        {"content", Value::fromList(content)},
+        {"isError", Value::fromBool(false)},
+    });
+}
+
 // ------------------------------------------------------------------
 // Built-in MCP handlers
 // ------------------------------------------------------------------
@@ -240,6 +296,12 @@ Value McpSchema::mcp_tools_call(const Value::Dict& params) {
     Value       result;
     try {
         result = meth_it->second.handler(arguments);
+        if (is_tool_result(result)) {
+            auto response = result.asDict();
+            if (response.find("isError") == response.end())
+                response["isError"] = Value::fromBool(false);
+            return Value::fromDict(response);
+        }
         switch (result.type()) {
             case Value::Type::Null:    text = "null"; break;
             case Value::Type::Bool:    text = result.asBool() ? "true" : "false"; break;

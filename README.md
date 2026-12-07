@@ -749,6 +749,15 @@ while (true)
     server.respond(1.0);
 ```
 
+Tool handlers may return a native MCP result. `McpSchema::image_result()`
+encodes image bytes into the standard MCP image content block:
+
+```cpp
+schema->register_method("capture", [](const Value::Dict&) {
+    return McpSchema::image_result(jpeg_bytes, "image/jpeg");
+});
+```
+
 #### Agent / cloud side — call tools with FastMCP Client
 
 The Python `McpTransport` connects a FastMCP `Client` to any MAGPIE C++ MCP server:

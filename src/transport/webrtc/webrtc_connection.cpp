@@ -312,6 +312,10 @@ struct WebRtcConnection::Impl {
         if (msgType == "hello") {
             if (itPeer == d.end() || itPeer->second.type() != Value::Type::String) return;
             const std::string remotePid = itPeer->second.asString();
+            auto itRole = d.find("role");
+            const std::string remoteRole =
+                itRole != d.end() && itRole->second.type() == Value::Type::String
+                    ? itRole->second.asString() : "mesh";
 
             bool doOffer = false;
             bool doReply = false;
@@ -322,7 +326,15 @@ struct WebRtcConnection::Impl {
                 }
                 if (!roleDecided) {
                     roleDecided = true;
-                    if (peerId > remotePeerId) {
+                    bool makeOffer;
+                    if (role == "host" && remoteRole == "client") {
+                        makeOffer = true;
+                    } else if (role == "client" && remoteRole == "host") {
+                        makeOffer = false;
+                    } else {
+                        makeOffer = peerId > remotePeerId;
+                    }
+                    if (makeOffer) {
                         doOffer = true;
                         Logger::debug("WebRtcConnection(" + peerId + "): role = offerer");
                     } else {

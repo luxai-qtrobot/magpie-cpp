@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <memory>
+#include <vector>
 
 #include <magpie/schema/json_rpc_schema.hpp>
 
@@ -78,6 +80,11 @@ public:
     static std::shared_ptr<McpSchema> from_json_string(const std::string& s,
                                                         const std::string& name    = "magpie",
                                                         const std::string& version = "1.0.0");
+
+    /** Build a native MCP image result from encoded image bytes. */
+    static Value image_result(const std::vector<std::uint8_t>& data,
+                              const std::string& mime_type = "image/jpeg",
+                              const std::string& text = "");
 
 private:
     struct ToolMeta {
